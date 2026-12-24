@@ -23,6 +23,3 @@ Never put the service-role (secret) key in this app. It will go only into GitHub
 - Phase 6: security review and final docs
 
 Note: free Supabase projects can pause after a period of inactivity; restore from the Supabase dashboard.
-# client-aquisition-system
-# client-aquisition-system
-# client-aquisition-system
