@@ -1,0 +1,29 @@
+name: Daily leads
+on:
+  schedule: [{ cron: "0 3 * * 1-6" }] # 8:30 am India time, Monday to Saturday
+  workflow_dispatch:
+    inputs:
+      type: { description: Business type }
+      area: { description: Area }
+concurrency: { group: elora }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      TYPE: ${{ inputs.type }}
+      AREA: ${{ inputs.area }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: |
+          types=("dental clinic" "coaching institute" "furniture manufacturer" "restaurant" "real estate agent" "wholesale distributor")
+          areas=("Salt Lake" "Jadavpur" "Howrah" "Gariahat" "New Town" "Behala" "Dum Dum")
+          day=$((10#$(date +%j)))
+          node scripts/go.mjs "${TYPE:-${types[$((day % 6))]}}" "${AREA:-${areas[$((day % 7))]}}"

@@ -3,3 +3,5 @@ node_modules
 out
 .env*
 !.env.example
+leads*.csv
+elora-backup*.json
