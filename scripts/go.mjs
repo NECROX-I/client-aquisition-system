@@ -21,6 +21,9 @@ const run = (name, ...args) => {
 const file = `leads-ai-${`${type}-${area}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
 rmSync(file, { force: true });
 run("followups");
+const queue = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const { count } = await queue.from("outreach_drafts").select("*", { count: "exact", head: true }).eq("status", "pending");
+if (count >= 10) { console.log(`${count} drafts are waiting. Review them before searching again.`); process.exit(0); }
 run("discover-ai", type, area);
 
 if (existsSync(file)) {

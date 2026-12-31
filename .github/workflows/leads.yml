@@ -1,6 +1,5 @@
 name: Daily leads
 on:
-  schedule: [{ cron: "0 3 * * 1-6" }] # 8:30 am India time, Monday to Saturday
   workflow_dispatch:
     inputs:
       type: { description: Business type }

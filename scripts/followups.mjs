@@ -11,7 +11,7 @@ for (const f of must(await db.from("follow_ups").select("id,lead_id,leads!inner(
 }
 
 const days = must(await db.from("profiles").select("settings").eq("is_admin", true).limit(1))[0]?.settings?.follow_up_days ?? [3, 7, 14];
-const leads = must(await db.from("leads").select("id,business_name,outreach_drafts(kind,subject,status,updated_at),follow_ups(id,sequence,draft_id)").eq("status", "contacted"));
+const leads = must(await db.from("leads").select("id,business_name,outreach_drafts(kind,subject,status,updated_at),follow_ups(id,sequence,draft_id,done)").eq("status", "contacted"));
 let made = 0;
 for (const lead of leads) {
   const sent = lead.outreach_drafts.filter(d => d.status === "sent").sort((a, b) => a.updated_at.localeCompare(b.updated_at));
@@ -19,6 +19,7 @@ for (const lead of leads) {
   if (!n) continue;
   must(await db.from("follow_ups").update({ done: true }).eq("lead_id", lead.id).lt("sequence", n <= days.length ? n : n + 1));
   if (n > days.length) { must(await db.from("leads").update({ next_follow_up: null }).eq("id", lead.id)); continue; }
+  if (lead.follow_ups.some(f => f.sequence === n && f.done)) continue;
   const due = day(Date.parse(sent[n - 1].updated_at) + days[n - 1] * 864e5);
   must(await db.from("follow_ups").upsert({ lead_id: lead.id, sequence: n, due_date: due }, { onConflict: "lead_id,sequence", ignoreDuplicates: true }));
   must(await db.from("leads").update({ next_follow_up: due }).eq("id", lead.id));

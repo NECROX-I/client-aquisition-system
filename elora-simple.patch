@@ -1,0 +1,389 @@
+diff --git a/app/approvals/page.tsx b/app/approvals/page.tsx
+index 4219f38..8ae984a 100644
+--- a/app/approvals/page.tsx
++++ b/app/approvals/page.tsx
+@@ -24,9 +24,9 @@ export default function Approvals() {
+   useEffect(() => { load(); }, [load]);
+ 
+   return <main className="mx-auto max-w-3xl p-6">
+-    <h1 className="mb-4 text-2xl font-semibold">Approval queue</h1>
++    <h1 className="mb-4 text-2xl font-semibold">Drafts</h1>
+     {msg && <p role="status" className="mb-3">{msg}</p>}
+-    {!drafts ? <p>Loading…</p> : !drafts.length ? <p>Nothing to review. Run npm run draft to write drafts for qualified leads.</p> :
++    {!drafts ? <p>Loading…</p> : !drafts.length ? <p>Nothing to review. Press Find new clients on Home.</p> :
+       drafts.map(d => <Card key={d.id + d.status} draft={d} done={async m => { setMsg(m); await load(); }} />)}
+   </main>;
+ }
+@@ -61,6 +61,9 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
+     const { error } = await supabase.from("activities").insert({ lead_id: d.lead_id, type: "sent", detail: `${subject}\n\n${body}` });
+     if (error) throw error;
+   });
++  let digits = (lead.phone ?? "").replace(/\D/g, "").replace(/^0/, "");
++  if (digits.length === 10) digits = "91" + digits;
++  const whatsapp = /^91[6-9]\d{9}$/.test(digits) ? `https://wa.me/${digits}?text=${encodeURIComponent(body)}` : "";
+   const gmail = "https://mail.google.com/mail/?" + new URLSearchParams({ view: "cm", fs: "1", to: lead.email ?? "", su: subject, body });
+ 
+   return <article className="mb-6 space-y-2 rounded border bg-white p-4">
+@@ -74,6 +77,7 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
+     <div className="flex flex-wrap gap-2">
+       {approved ? <>
+         {d.kind === "email" && <a className={btn} href={gmail} target="_blank" rel="noreferrer">Open in Gmail</a>}
++        {whatsapp && <a className={btn} href={whatsapp} target="_blank" rel="noreferrer">Open in WhatsApp</a>}
+         <button className={btn} onClick={() => navigator.clipboard.writeText(body).then(() => done("Message copied"), () => done("Could not copy. Select the text instead."))}>Copy message</button>
+         <button className={btn} disabled={busy} onClick={sent}>Mark as sent</button>
+         <button className={btn} disabled={busy} onClick={() => run("Back in review", () => setDraft({ status: "pending" }))}>Edit again</button>
+@@ -84,7 +88,7 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
+       <button className={btn} disabled={busy} onClick={() => run("Rejected", () => setDraft({ status: "rejected" }))}>Reject</button>
+       <select aria-label="Focus for new draft" className={btn} value={focus} onChange={e => setFocus(e.target.value)}>
+         <option value="">Same focus</option><option value="website improvement">Website</option><option value="branding">Branding</option><option value="business automation">Automation</option></select>
+-      <button className={btn} disabled={busy} onClick={() => run("Queued for the next npm run draft", async () => {
++      <button className={btn} disabled={busy} onClick={() => run("Queued for the next run", async () => {
+         await setDraft({ status: "rejected" }); await setLead({ status: "qualified", ...(focus && { service_interest: focus }) }); })}>Regenerate</button>
+       <button className={btn + " text-red-700"} disabled={busy} onClick={() => {
+         if (window.confirm(`Permanently delete ${lead.business_name}, with its research, drafts and history?`)) run("Deleted", async () => {
+diff --git a/app/crm/page.tsx b/app/crm/page.tsx
+deleted file mode 100644
+index 092458e..0000000
+--- a/app/crm/page.tsx
++++ /dev/null
+@@ -1,16 +0,0 @@
+-"use client";
+-import Link from "next/link";
+-import { supabase } from "@/lib/supabase";
+-import { STAGES, nice, box, useRows, setStatus } from "@/lib/crm";
+-type L = { id: string; business_name: string; status: string };
+-export default function CRM() {
+-  const { rows, msg, setMsg, load } = useRows<L>(() => supabase.from("leads").select("id,business_name,status").order("updated_at", { ascending: false }).limit(1000));
+-  return <main className="p-6"><h1 className="mb-4 text-2xl font-semibold">CRM pipeline</h1><p role="status">{msg}</p>
+-    {!rows ? <p>Loading…</p> : <div className="flex gap-3 overflow-x-auto pb-4">{STAGES.map(s => <section key={s} className="w-56 shrink-0">
+-      <h2 className="mb-2 font-semibold capitalize">{nice(s)} ({rows.filter(l => l.status === s).length})</h2>
+-      {rows.filter(l => l.status === s).map(l => <div key={l.id} className="mb-2 rounded border bg-white p-2 text-sm">
+-        <Link className="underline" href={`/lead?id=${l.id}`}>{l.business_name}</Link>
+-        <select aria-label={`Status of ${l.business_name}`} className={box + " mt-2 w-full"} value={l.status}
+-          onChange={async e => { setMsg(await setStatus(l.id, l.status, e.target.value)); load(); }}>{STAGES.map(x => <option key={x} value={x}>{nice(x)}</option>)}</select>
+-      </div>)}</section>)}</div>}</main>;
+-}
+diff --git a/app/followups/page.tsx b/app/followups/page.tsx
+deleted file mode 100644
+index e43db94..0000000
+--- a/app/followups/page.tsx
++++ /dev/null
+@@ -1,14 +0,0 @@
+-"use client";
+-import Link from "next/link";
+-import { supabase } from "@/lib/supabase";
+-import { box, useRows, withdraw, nice } from "@/lib/crm";
+-type L = { id: string; business_name: string; status: string; next_follow_up: string };
+-export default function FollowUps() {
+-  const { rows, msg, setMsg, load } = useRows<L>(() => supabase.from("leads").select("id,business_name,status,next_follow_up").not("next_follow_up", "is", null).order("next_follow_up"));
+-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+-  return <main className="mx-auto max-w-3xl p-6"><h1 className="mb-4 text-2xl font-semibold">Follow-ups</h1><p role="status">{msg}</p>
+-    {!rows ? <p>Loading…</p> : !rows.length ? <p>No follow-ups scheduled.</p> : rows.map(l => <div key={l.id} className="mb-2 flex items-center gap-3 rounded border bg-white p-3">
+-      <div className="mr-auto"><Link className="underline" href={`/lead?id=${l.id}`}>{l.business_name}</Link>
+-        <div className={`text-sm ${l.next_follow_up < today ? "text-red-700" : ""}`}>{l.next_follow_up < today ? "Overdue" : l.next_follow_up === today ? "Today" : "Upcoming"}: {l.next_follow_up}, {nice(l.status)}</div></div>
+-      <button className={box} onClick={async () => { setMsg(await withdraw(l.id, false)); load(); }}>Done</button></div>)}</main>;
+-}
+diff --git a/app/logs/page.tsx b/app/logs/page.tsx
+deleted file mode 100644
+index aaa97cc..0000000
+--- a/app/logs/page.tsx
++++ /dev/null
+@@ -1,10 +0,0 @@
+-"use client";
+-import { supabase } from "@/lib/supabase";
+-import { useRows } from "@/lib/crm";
+-type Log = { id: string; workflow: string; status: string; message: string; created_at: string };
+-export default function Logs() {
+-  const { rows, msg } = useRows<Log>(() => supabase.from("automation_logs").select("*").order("created_at", { ascending: false }).limit(200));
+-  return <main className="mx-auto max-w-3xl p-6"><h1 className="mb-4 text-2xl font-semibold">Automation logs</h1><p role="status">{msg}</p>
+-    {!rows ? <p>Loading…</p> : !rows.length ? <p>No runs yet.</p> : rows.map(l => <div key={l.id} className="mb-2 rounded border bg-white p-3 text-sm">
+-      <b className={l.status === "success" ? "" : "text-red-700"}>{l.workflow}: {l.status}</b>, {new Date(l.created_at).toLocaleString()}<p className="break-words">{l.message}</p></div>)}</main>;
+-}
+diff --git a/app/outreach/page.tsx b/app/outreach/page.tsx
+deleted file mode 100644
+index a8f7f94..0000000
+--- a/app/outreach/page.tsx
++++ /dev/null
+@@ -1,16 +0,0 @@
+-"use client";
+-import { useState } from "react";
+-import Link from "next/link";
+-import { supabase } from "@/lib/supabase";
+-import { box, useRows } from "@/lib/crm";
+-type D = { id: string; lead_id: string; subject: string | null; body: string; status: string; updated_at: string; leads: { business_name: string } };
+-export default function Outreach() {
+-  const [status, setStatus] = useState("");
+-  const { rows, msg } = useRows<D>(() => supabase.from("outreach_drafts").select("*,leads(business_name)").order("updated_at", { ascending: false }).limit(500));
+-  return <main className="mx-auto max-w-3xl p-6"><h1 className="mb-4 text-2xl font-semibold">Outreach history</h1><p role="status">{msg}</p>
+-    <select aria-label="Status" className={box + " mb-3"} value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{["pending","approved","sent","rejected"].map(s => <option key={s}>{s}</option>)}</select>
+-    <Link className="ml-3 underline" href="/approvals">Review waiting drafts</Link>
+-    {!rows ? <p>Loading…</p> : !rows.length ? <p>No drafts yet.</p> : rows.filter(d => !status || d.status === status).map(d => <details key={d.id} className="mb-2 rounded border bg-white p-3">
+-      <summary>{d.leads.business_name}: {d.status}, {new Date(d.updated_at).toLocaleDateString()}</summary>
+-      <p className="font-semibold">{d.subject}</p><p className="whitespace-pre-wrap text-sm">{d.body}</p><Link className="underline" href={`/lead?id=${d.lead_id}`}>Lead details</Link></details>)}</main>;
+-}
+diff --git a/app/page.tsx b/app/page.tsx
+index 4bb1af5..4c90d29 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -1,50 +1,52 @@
+ "use client";
+-import { useEffect, useState } from "react";
++import { useState } from "react";
++import Link from "next/link";
+ import { useRouter } from "next/navigation";
+ import { supabase } from "@/lib/supabase";
+-const STAGES = ["new","researched","qualified","draft_generated","approved","contacted","responded","meeting_scheduled","proposal_sent","negotiation","won","lost"];
+-type Data = { counts: Record<string, number>; total: number; pending: number; approved: number;
+-  due: { id: string; due_date: string; leads: { business_name: string } }[];
+-  logs: { id: string; workflow: string; status: string; created_at: string }[] };
+-export default function Dashboard() {
+-  const router = useRouter();
+-  const [data, setData] = useState<Data>(); const [error, setError] = useState(""); const [days, setDays] = useState(0);
+-  useEffect(() => { let live = true; (async () => {
+-    setData(undefined); setError("");
+-    const { data: { session } } = await supabase.auth.getSession();
+-    if (!session) return router.replace("/login");
+-    const me = await supabase.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
+-    if (!me.data?.is_admin) { if (live) setError(me.error?.message ?? "This account is not an administrator."); return; }
+-    const since = new Date(days ? Date.now() - days * 864e5 : 0).toISOString();
+-    const head = { count: "exact" as const, head: true };
+-    const stage = await Promise.all(STAGES.map(s => supabase.from("leads").select("*", head).eq("status", s).gte("created_at", since)));
+-    const [p, a, due, logs] = await Promise.all([
+-      supabase.from("outreach_drafts").select("*", head).eq("status", "pending"),
+-      supabase.from("outreach_drafts").select("*", head).eq("status", "approved"),
+-      supabase.from("follow_ups").select("id,due_date,leads(business_name)").eq("done", false).order("due_date").limit(10),
+-      supabase.from("automation_logs").select("id,workflow,status,created_at").order("created_at", { ascending: false }).limit(10)]);
+-    const failed = [...stage, p, a, due, logs].find(r => r.error);
+-    if (!live) return;
+-    if (failed) return setError(failed.error!.message);
+-    const counts = Object.fromEntries(STAGES.map((s, i) => [s, stage[i].count ?? 0]));
+-    setData({ counts, total: Object.values(counts).reduce((x, y) => x + y, 0), pending: p.count ?? 0, approved: a.count ?? 0,
+-      due: due.data as unknown as Data["due"], logs: logs.data ?? [] });
+-  })(); return () => { live = false; }; }, [days, router]);
+-  const stat = (label: string, n: number) => <div key={label} className="border-l-4 border-[#e8a317] bg-white p-3">
+-    <div className="text-2xl font-semibold">{n}</div><div className="text-sm capitalize">{label.replaceAll("_", " ")}</div></div>;
+-  return <main className="mx-auto max-w-5xl p-6">
+-    <header className="mb-6 flex flex-wrap items-center gap-3"><h1 className="mr-auto text-2xl font-semibold">Dashboard</h1>
+-      <select aria-label="Lead date range" value={days} onChange={e => setDays(+e.target.value)} className="rounded border bg-white p-2">
+-        <option value={0}>All time</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option></select>
+-      <button onClick={async () => { await supabase.auth.signOut(); router.replace("/login"); }} className="underline">Sign out</button></header>
+-    {error ? <p role="alert" className="text-red-700">{error}</p> : !data ? <p>Loading…</p> : <>
+-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+-        {stat("total leads", data.total)}{stat("pending approvals", data.pending)}{stat("approved drafts", data.approved)}
+-        {STAGES.map(s => stat(s, data.counts[s]))}</section>
+-      <h2 className="mt-8 mb-2 font-semibold">Follow-ups due</h2>
+-      {data.due.length ? data.due.map(f => <p key={f.id}>{f.due_date}: {f.leads.business_name}</p>) : <p>No follow-ups scheduled.</p>}
+-      <h2 className="mt-8 mb-2 font-semibold">Recent automation</h2>
+-      {data.logs.length ? data.logs.map(l => <p key={l.id}>{new Date(l.created_at).toLocaleString()}: {l.workflow}, {l.status}</p>) : <p>No automation has run yet.</p>}
+-    </>}
++import { box, useRows, withdraw, nice } from "@/lib/crm";
++type Lead = { id: string; business_name: string; status: string; next_follow_up: string | null };
++type Log = { id: string; workflow: string; status: string; message: string; created_at: string };
++
++export default function Home() {
++  const router = useRouter(); const [busy, setBusy] = useState(false);
++  const { rows, msg, setMsg, load } = useRows<Lead>(() => supabase.from("leads").select("id,business_name,status,next_follow_up").order("next_follow_up").limit(1000));
++  const drafts = useRows<{ id: string }>(() => supabase.from("outreach_drafts").select("id").eq("status", "pending"));
++  const logs = useRows<Log>(() => supabase.from("automation_logs").select("*").order("created_at", { ascending: false }).limit(5));
++  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
++  const due = (rows ?? []).filter(l => l.next_follow_up && l.next_follow_up <= today);
++  const count = (keep: string[]) => (rows ?? []).filter(l => keep.includes(l.status)).length;
++
++  async function find(e: React.FormEvent<HTMLFormElement>) {
++    e.preventDefault(); setBusy(true); setMsg("Starting…");
++    const body = JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)));
++    const { data } = await supabase.auth.getSession();
++    try {
++      const res = await fetch("/api/run", { method: "POST", body, headers: { authorization: `Bearer ${data.session?.access_token}` } });
++      setMsg(res.ok ? "Started. Come back in about 5 minutes and press Refresh." : `Could not start: ${await res.text()}`);
++    } catch { setMsg("Could not reach the server. This button works on the deployed site."); }
++    setBusy(false);
++  }
++  const stat = (label: string, n: number) => <div className="rounded border bg-white p-4"><div className="text-2xl font-semibold">{n}</div><div className="text-sm">{label}</div></div>;
++
++  return <main className="mx-auto max-w-3xl space-y-6 p-6">
++    <div className="flex items-center gap-2"><h1 className="mr-auto text-2xl font-semibold">Home</h1>
++      <button className={box} onClick={() => { setMsg(""); load(); drafts.load(); logs.load(); }}>Refresh</button>
++      <button className={box} onClick={async () => { await supabase.auth.signOut(); router.replace("/login"); }}>Sign out</button></div>
++    <p role="status">{msg || drafts.msg || logs.msg}</p>
++    <form onSubmit={find} className="flex flex-wrap gap-2 rounded border bg-white p-4">
++      <input name="type" className={box} maxLength={60} placeholder="Business type, e.g. dental clinic" aria-label="Business type" />
++      <input name="area" className={box} maxLength={60} placeholder="Area, e.g. Jadavpur" aria-label="Area" />
++      <button disabled={busy} className="rounded bg-[#14213d] px-5 py-2 font-semibold text-white">Find new clients</button>
++    </form>
++    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
++      {stat("Drafts to review", drafts.rows?.length ?? 0)}{stat("Awaiting reply", count(["contacted"]))}
++      {stat("Replied", count(["responded", "meeting_scheduled", "proposal_sent", "negotiation"]))}{stat("Won", count(["won"]))}</div>
++    <Link href="/approvals" className="inline-block rounded bg-[#e8a317] px-5 py-2 font-semibold text-[#14213d]">Review drafts</Link>
++    <section><h2 className="mb-2 font-semibold">Follow up today</h2>
++      {!due.length ? <p>Nothing due.</p> : due.map(l => <div key={l.id} className="mb-2 flex items-center gap-2 rounded border bg-white p-3">
++        <Link className="mr-auto underline" href={`/lead?id=${l.id}`}>{l.business_name}</Link><span className="text-sm">{nice(l.status)}</span>
++        <button className={box} onClick={async () => { setMsg(await withdraw(l.id, false)); load(); drafts.load(); }}>Done</button></div>)}</section>
++    <section><h2 className="mb-2 font-semibold">Recent runs</h2>
++      {!logs.rows?.length ? <p>No runs yet.</p> : logs.rows.map(l => <p key={l.id} className="mb-1 break-words text-sm">{new Date(l.created_at).toLocaleString()}, {l.workflow}: {l.message}</p>)}</section>
+   </main>;
+ }
+diff --git a/app/research/page.tsx b/app/research/page.tsx
+deleted file mode 100644
+index 7ed3390..0000000
+--- a/app/research/page.tsx
++++ /dev/null
+@@ -1,17 +0,0 @@
+-"use client";
+-import Link from "next/link";
+-import { supabase } from "@/lib/supabase";
+-import { box, useRows, nice } from "@/lib/crm";
+-type L = { id: string; business_name: string; status: string; lead_scores: { score: number; reasons: string[] } | null; lead_research: { field: string; value: string; source_url: string }[] };
+-export default function Research() {
+-  const { rows, msg, setMsg, load } = useRows<L>(() => supabase.from("leads").select("id,business_name,status,lead_scores(score,reasons),lead_research(field,value,source_url)").order("created_at", { ascending: false }).limit(200));
+-  return <main className="mx-auto max-w-3xl p-6"><h1 className="mb-4 text-2xl font-semibold">Research</h1><p role="status">{msg}</p>
+-    {!rows ? <p>Loading…</p> : !rows.some(l => l.lead_scores) ? <p>Nothing researched yet. Run the finder or research script.</p> : rows.filter(l => l.lead_scores).map(l => <details key={l.id} className="mb-2 rounded border bg-white p-3">
+-      <summary>{l.business_name}: {l.lead_scores!.score}/100, {nice(l.status)}</summary>
+-      {l.lead_scores!.reasons.map(r => <p key={r} className="text-sm">{r}</p>)}
+-      {l.lead_research.map(r => <p key={r.field + r.source_url} className="mt-1 break-words text-sm"><b>{nice(r.field)}:</b> {r.value} ({r.source_url})</p>)}
+-      <Link className="mr-3 underline" href={`/lead?id=${l.id}`}>Details</Link>
+-      {["researched", "qualified"].includes(l.status) && <button className={box} onClick={async () => {
+-        const { error } = await supabase.from("leads").update({ status: "new" }).eq("id", l.id); setMsg(error?.message ?? "Queued for the next research run."); load(); }}>Research again</button>}
+-    </details>)}</main>;
+-}
+diff --git a/app/settings/page.tsx b/app/settings/page.tsx
+index 1c786bd..d2370d8 100644
+--- a/app/settings/page.tsx
++++ b/app/settings/page.tsx
+@@ -14,6 +14,20 @@ export default function Settings() {
+     const { data, error } = await supabase.from("profiles").update({ settings }).eq("id", me!.id).select("id");
+     setMsg(error?.message ?? (data?.length ? "Saved. Applies from the next run." : "Not saved."));
+   }
++  async function backup() {
++    const data: Record<string, unknown[]> = {};
++    for (const t of ["leads","lead_research","lead_scores","outreach_drafts","follow_ups","activities","automation_logs","profiles"]) {
++      data[t] = [];
++      for (let i = 0; ; i += 1000) {
++        const r = await supabase.from(t).select("*").order("id").range(i, i + 999);
++        if (r.error) return setMsg(r.error.message);
++        data[t].push(...r.data); if (r.data.length < 1000) break;
++      }
++    }
++    const a = document.createElement("a");
++    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
++    a.download = "elora-backup.json"; a.click(); URL.revokeObjectURL(a.href);
++  }
+   const num = (name: string, label: string, value: number) => <label key={name} className="block text-sm capitalize">{label}<input className={box + " block w-full"} type="number" min={0} max={100} required name={name} defaultValue={value} /></label>;
+   return <main className="mx-auto max-w-md p-6"><h1 className="mb-4 text-2xl font-semibold">Settings</h1><p role="status">{msg}</p>
+     {!rows ? <p>Loading…</p> : me && <form onSubmit={save} className="space-y-3">
+@@ -21,5 +35,5 @@ export default function Settings() {
+       {num("qualify", "Qualifying score", s.qualify_score ?? 50)}
+       <h2 className="font-semibold">Scoring points</h2>
+       {Object.entries(WEIGHTS).map(([k, v]) => num(k, nice(k), s.score_weights?.[k] ?? v))}
+-      <button className="rounded bg-[#14213d] px-4 py-2 text-white">Save</button></form>}</main>;
++      <button className="rounded bg-[#14213d] px-4 py-2 text-white">Save</button> <button type="button" onClick={backup} className={box}>Download backup</button></form>}</main>;
+ }
+diff --git a/app/summary/page.tsx b/app/summary/page.tsx
+deleted file mode 100644
+index a456142..0000000
+--- a/app/summary/page.tsx
++++ /dev/null
+@@ -1,45 +0,0 @@
+-"use client";
+-import { useEffect, useState } from "react";
+-import { useRouter } from "next/navigation";
+-import { supabase } from "@/lib/supabase";
+-const TABLES = ["leads","lead_research","lead_scores","outreach_drafts","follow_ups","activities","automation_logs","profiles"];
+-const REPLIED = ["responded","meeting_scheduled","proposal_sent","negotiation","won"];
+-type Lead = { industry: string | null; status: string; deal_value: number | null };
+-
+-async function all(table: string) {
+-  const rows: Record<string, unknown>[] = [];
+-  for (let i = 0; ; i += 1000) {
+-    const { data, error } = await supabase.from(table).select("*").order("id").range(i, i + 999);
+-    if (error) throw new Error(error.message);
+-    rows.push(...data); if (data.length < 1000) return rows;
+-  }
+-}
+-export default function Summary() {
+-  const router = useRouter(); const [leads, setLeads] = useState<Lead[]>(); const [msg, setMsg] = useState("");
+-  useEffect(() => { supabase.auth.getSession().then(({ data }) => data.session
+-    ? all("leads").then(r => setLeads(r as unknown as Lead[]), e => setMsg(e.message)) : router.replace("/login")); }, [router]);
+-  async function backup() {
+-    try {
+-      const data = Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await all(t)])));
+-      const a = document.createElement("a");
+-      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+-      a.download = `elora-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+-      setMsg("Backup downloaded. Keep it private.");
+-    } catch (e) { setMsg((e as Error).message); }
+-  }
+-  const byIndustry: Record<string, Lead[]> = {};
+-  for (const l of leads ?? []) (byIndustry[l.industry || "Unknown"] ??= []).push(l);
+-  const groups = Object.entries(byIndustry);
+-  const sum = (ls: Lead[], keep: (s: string) => boolean) => ls.filter(l => keep(l.status)).reduce((n, l) => n + Number(l.deal_value ?? 0), 0).toLocaleString("en-IN");
+-  return <main className="mx-auto max-w-4xl p-6">
+-    <h1 className="mb-4 text-2xl font-semibold">Summary</h1>
+-    <button onClick={backup} className="mb-4 rounded border bg-white px-3 py-2">Download backup</button>
+-    {msg && <p role="status">{msg}</p>}
+-    {!leads ? <p>Loading…</p> : <div className="overflow-x-auto"><table className="w-full bg-white text-left text-sm">
+-      <thead><tr>{["Industry","Leads","Awaiting reply","Replied","Won","Lost","Open value (₹)","Won value (₹)"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+-      <tbody>{groups.map(([name, ls]) => <tr key={name} className="border-t">{[name, ls.length,
+-        ls.filter(l => l.status === "contacted").length, ls.filter(l => REPLIED.includes(l.status)).length,
+-        ls.filter(l => l.status === "won").length, ls.filter(l => l.status === "lost").length,
+-        sum(ls, s => s !== "won" && s !== "lost"), sum(ls, s => s === "won")].map((v, i) => <td key={i} className="p-2">{v}</td>)}</tr>)}</tbody></table></div>}
+-  </main>;
+-}
+diff --git a/components/nav.tsx b/components/nav.tsx
+index 53b6752..2a95900 100644
+--- a/components/nav.tsx
++++ b/components/nav.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ import Link from "next/link";
+ import { usePathname } from "next/navigation";
+-const NAV = [["/", "Dashboard"], ["/leads", "Leads"], ["/research", "Research"], ["/outreach", "Outreach"], ["/approvals", "Approval queue"], ["/crm", "CRM"], ["/followups", "Follow-ups"], ["/summary", "Summary"], ["/logs", "Automation logs"], ["/settings", "Settings"]];
++const NAV = [["/", "Home"], ["/leads", "Leads"], ["/approvals", "Drafts"], ["/settings", "Settings"]];
+ export default function Nav() {
+   const path = usePathname();
+   if (path.startsWith("/login")) return null;
+diff --git a/scripts/go.mjs b/scripts/go.mjs
+index 69cc2fb..658f221 100644
+--- a/scripts/go.mjs
++++ b/scripts/go.mjs
+@@ -21,6 +21,9 @@ const run = (name, ...args) => {
+ const file = `leads-ai-${`${type}-${area}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
+ rmSync(file, { force: true });
+ run("followups");
++const queue = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
++const { count } = await queue.from("outreach_drafts").select("*", { count: "exact", head: true }).eq("status", "pending");
++if (count >= 10) { console.log(`${count} drafts are waiting. Review them before searching again.`); process.exit(0); }
+ run("discover-ai", type, area);
+ 
+ if (existsSync(file)) {
+diff --git a/worker.js b/worker.js
+new file mode 100644
+index 0000000..a39b471
+--- /dev/null
++++ b/worker.js
+@@ -0,0 +1,18 @@
++// Starts the GitHub workflow for a signed-in admin. All other requests serve the website.
++export default {
++  async fetch(request, env) {
++    if (new URL(request.url).pathname !== "/api/run") return env.ASSETS.fetch(request);
++    if (request.method !== "POST") return new Response("Use POST", { status: 405 });
++    // Row Level Security returns this row only to an administrator.
++    const check = await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?select=id&is_admin=eq.true`, {
++      headers: { apikey: env.SUPABASE_ANON_KEY, authorization: request.headers.get("authorization") ?? "" } });
++    if (!check.ok || !(await check.json()).length) return new Response("Not allowed. Sign in again.", { status: 401 });
++    const body = await request.json().catch(() => ({}));
++    const text = v => String(v ?? "").trim().slice(0, 60);
++    const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/leads.yml/dispatches`, {
++      method: "POST",
++      headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "elora-studio" },
++      body: JSON.stringify({ ref: "main", inputs: { type: text(body.type), area: text(body.area) } }) });
++    return res.ok ? new Response("ok") : new Response(`GitHub answered ${res.status}. Check the token and repository name.`, { status: 502 });
++  },
++};
+diff --git a/wrangler.jsonc b/wrangler.jsonc
+index 18c893e..2a67d83 100644
+--- a/wrangler.jsonc
++++ b/wrangler.jsonc
+@@ -1 +1 @@
+-{"name":"elora-studio","compatibility_date":"2026-12-01","assets":{"directory":"./out"}}
++{"name":"elora-studio","main":"worker.js","compatibility_date":"2026-12-01","assets":{"directory":"./out","binding":"ASSETS","run_worker_first":["/api/*"]}}

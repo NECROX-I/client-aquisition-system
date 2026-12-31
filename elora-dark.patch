@@ -1,0 +1,48 @@
+diff --git a/app/globals.css b/app/globals.css
+index b710dfe..b85fcf0 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -12,3 +12,14 @@ table { border-radius: 0.6rem; box-shadow: 0 1px 3px rgb(20 33 61 / .08); }
+ th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; background: #f8fafc; }
+ tbody tr:hover { background: #fffaf0; }
+ [role="status"]:not(:empty) { background: #fff7e0; border-radius: .6rem; padding: .5rem .75rem; }
++
++html.dark { color-scheme: dark; }
++html.dark body { background: #0b1120; color: #e6eaf2; }
++html.dark .bg-white, html.dark input, html.dark select, html.dark textarea { background: #172036; color: #e6eaf2; }
++html.dark .border, html.dark .border-t, html.dark .border-b, html.dark .border-slate-300 { border-color: #2e3b5a; }
++html.dark th { background: #1d2842; color: #9fb0cc; }
++html.dark tbody tr:hover { background: #222e4a; }
++html.dark button.bg-\[\#14213d\] { background: #e8a317; color: #14213d; }
++html.dark .text-slate-500 { color: #9fb0cc; }
++html.dark .text-red-700 { color: #ff9b9b; }
++html.dark [role="status"]:not(:empty) { background: #3a2f10; }
+diff --git a/app/layout.tsx b/app/layout.tsx
+index f4c4af4..b6e33e9 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -2,5 +2,7 @@ import "./globals.css";
+ import Nav from "@/components/nav";
+ export const metadata = { title: "ELORA Studio CRM" };
+ export default function Layout({ children }: { children: React.ReactNode }) {
+-  return <html lang="en"><body className="md:flex"><Nav /><div className="min-w-0 flex-1">{children}</div></body></html>;
++  // Runs before the page is drawn, so dark mode does not flash white.
++  const theme = `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
++  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: theme }} /></head><body className="md:flex"><Nav /><div className="min-w-0 flex-1">{children}</div></body></html>;
+ }
+diff --git a/components/nav.tsx b/components/nav.tsx
+index 53192ec..53b6752 100644
+--- a/components/nav.tsx
++++ b/components/nav.tsx
+@@ -11,5 +11,10 @@ export default function Nav() {
+       const on = href === "/" ? path === "/" : path === href || path.startsWith(href + "/") || (href === "/leads" && path === "/lead");
+       return <Link key={href} href={href} aria-current={on ? "page" : undefined}
+         className={`whitespace-nowrap rounded px-3 py-2 text-sm ${on ? "bg-[#e8a317] font-semibold text-[#14213d]" : "text-slate-200 hover:bg-white/10"}`}>{label}</Link>;
+-    })}</nav></aside>;
++    })}
++      <button type="button" className="whitespace-nowrap rounded px-3 py-2 text-left text-sm text-slate-200 hover:bg-white/10 md:mt-4"
++        onClick={() => {
++          const dark = document.documentElement.classList.toggle("dark");
++          try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
++        }}>Light / Dark</button></nav></aside>;
+ }

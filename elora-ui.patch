@@ -1,0 +1,55 @@
+diff --git a/app/globals.css b/app/globals.css
+index 1fcd463..b710dfe 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -1,2 +1,14 @@
+ @import "tailwindcss";
+-body{background:#f6f8fb;color:#14213d}
++body { background: #f4f6fa; color: #14213d; min-height: 100vh; }
++h1 { letter-spacing: -0.02em; }
++.rounded { border-radius: 0.6rem; }
++button, select, summary { cursor: pointer; }
++button, a { transition: filter .15s, background-color .15s; }
++button:hover:not(:disabled) { filter: brightness(0.95); }
++button:disabled { opacity: .5; cursor: not-allowed; }
++:focus-visible { outline: 2px solid #e8a317; outline-offset: 2px; }
++article.rounded, details.rounded, div.rounded.bg-white, section > div.bg-white { box-shadow: 0 1px 3px rgb(20 33 61 / .08); border-color: #e2e8f0; }
++table { border-radius: 0.6rem; box-shadow: 0 1px 3px rgb(20 33 61 / .08); }
++th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; background: #f8fafc; }
++tbody tr:hover { background: #fffaf0; }
++[role="status"]:not(:empty) { background: #fff7e0; border-radius: .6rem; padding: .5rem .75rem; }
+diff --git a/app/layout.tsx b/app/layout.tsx
+index 76230fd..f4c4af4 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -1,7 +1,6 @@
+ import "./globals.css";
+-import Link from "next/link";
++import Nav from "@/components/nav";
+ export const metadata = { title: "ELORA Studio CRM" };
+-const NAV = [["/", "Dashboard"], ["/leads", "Leads"], ["/research", "Research"], ["/outreach", "Outreach"], ["/approvals", "Approval queue"], ["/crm", "CRM"], ["/followups", "Follow-ups"], ["/summary", "Summary"], ["/logs", "Automation logs"], ["/settings", "Settings"]];
+ export default function Layout({ children }: { children: React.ReactNode }) {
+-  return <html lang="en"><body><nav className="flex flex-wrap gap-4 border-b bg-white px-6 py-3 font-medium">{NAV.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}</nav>{children}</body></html>;
++  return <html lang="en"><body className="md:flex"><Nav /><div className="min-w-0 flex-1">{children}</div></body></html>;
+ }
+diff --git a/components/nav.tsx b/components/nav.tsx
+new file mode 100644
+index 0000000..53192ec
+--- /dev/null
++++ b/components/nav.tsx
+@@ -0,0 +1,15 @@
++"use client";
++import Link from "next/link";
++import { usePathname } from "next/navigation";
++const NAV = [["/", "Dashboard"], ["/leads", "Leads"], ["/research", "Research"], ["/outreach", "Outreach"], ["/approvals", "Approval queue"], ["/crm", "CRM"], ["/followups", "Follow-ups"], ["/summary", "Summary"], ["/logs", "Automation logs"], ["/settings", "Settings"]];
++export default function Nav() {
++  const path = usePathname();
++  if (path.startsWith("/login")) return null;
++  return <aside className="bg-[#14213d] text-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0">
++    <p className="px-5 pt-4 pb-2 text-lg font-semibold tracking-wide">ELORA <span className="text-[#e8a317]">Studio</span></p>
++    <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col">{NAV.map(([href, label]) => {
++      const on = href === "/" ? path === "/" : path === href || path.startsWith(href + "/") || (href === "/leads" && path === "/lead");
++      return <Link key={href} href={href} aria-current={on ? "page" : undefined}
++        className={`whitespace-nowrap rounded px-3 py-2 text-sm ${on ? "bg-[#e8a317] font-semibold text-[#14213d]" : "text-slate-200 hover:bg-white/10"}`}>{label}</Link>;
++    })}</nav></aside>;
++}

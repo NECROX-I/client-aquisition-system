@@ -1,2 +1,25 @@
 @import "tailwindcss";
-body{background:#f6f8fb;color:#14213d}
+body { background: #f4f6fa; color: #14213d; min-height: 100vh; }
+h1 { letter-spacing: -0.02em; }
+.rounded { border-radius: 0.6rem; }
+button, select, summary { cursor: pointer; }
+button, a { transition: filter .15s, background-color .15s; }
+button:hover:not(:disabled) { filter: brightness(0.95); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid #e8a317; outline-offset: 2px; }
+article.rounded, details.rounded, div.rounded.bg-white, section > div.bg-white { box-shadow: 0 1px 3px rgb(20 33 61 / .08); border-color: #e2e8f0; }
+table { border-radius: 0.6rem; box-shadow: 0 1px 3px rgb(20 33 61 / .08); }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; background: #f8fafc; }
+tbody tr:hover { background: #fffaf0; }
+[role="status"]:not(:empty) { background: #fff7e0; border-radius: .6rem; padding: .5rem .75rem; }
+
+html.dark { color-scheme: dark; }
+html.dark body { background: #0b1120; color: #e6eaf2; }
+html.dark .bg-white, html.dark input, html.dark select, html.dark textarea { background: #172036; color: #e6eaf2; }
+html.dark .border, html.dark .border-t, html.dark .border-b, html.dark .border-slate-300 { border-color: #2e3b5a; }
+html.dark th { background: #1d2842; color: #9fb0cc; }
+html.dark tbody tr:hover { background: #222e4a; }
+html.dark button.bg-\[\#14213d\] { background: #e8a317; color: #14213d; }
+html.dark .text-slate-500 { color: #9fb0cc; }
+html.dark .text-red-700 { color: #ff9b9b; }
+html.dark [role="status"]:not(:empty) { background: #3a2f10; }

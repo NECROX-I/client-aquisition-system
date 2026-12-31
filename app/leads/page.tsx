@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Papa from "papaparse";
 import { supabase } from "@/lib/supabase";
+import { setStatus as changeStatus } from "@/lib/crm";
 
 const STAGES = ["new","researched","qualified","draft_generated","approved","contacted","responded","meeting_scheduled","proposal_sent","negotiation","won","lost"];
 const FIELDS = ["business_name","industry","category","location","website","email","phone","source_url","notes"] as const;
@@ -64,11 +65,7 @@ export default function Leads() {
   }
 
   async function move(l: Lead, next: string) {
-    const { error } = await supabase.from("leads").update({ status: next }).eq("id", l.id);
-    if (error) return setMsg(error.message);
-    const log = await supabase.from("activities").insert({ lead_id: l.id, type: "status", detail: `${l.status} to ${next}` });
-    if (log.error) setMsg(log.error.message);
-    setLeads(all => all.map(x => x.id === l.id ? { ...x, status: next } : x));
+    setMsg(await changeStatus(l.id, l.status, next)); await load();
   }
 
   async function remove(ids: string[]) {

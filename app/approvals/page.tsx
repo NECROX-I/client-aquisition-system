@@ -24,9 +24,9 @@ export default function Approvals() {
   useEffect(() => { load(); }, [load]);
 
   return <main className="mx-auto max-w-3xl p-6">
-    <h1 className="mb-4 text-2xl font-semibold">Approval queue</h1>
+    <h1 className="mb-4 text-2xl font-semibold">Drafts</h1>
     {msg && <p role="status" className="mb-3">{msg}</p>}
-    {!drafts ? <p>Loading…</p> : !drafts.length ? <p>Nothing to review. Run npm run draft to write drafts for qualified leads.</p> :
+    {!drafts ? <p>Loading…</p> : !drafts.length ? <p>Nothing to review. Press Find new clients on Home.</p> :
       drafts.map(d => <Card key={d.id + d.status} draft={d} done={async m => { setMsg(m); await load(); }} />)}
   </main>;
 }
@@ -61,6 +61,9 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
     const { error } = await supabase.from("activities").insert({ lead_id: d.lead_id, type: "sent", detail: `${subject}\n\n${body}` });
     if (error) throw error;
   });
+  let digits = (lead.phone ?? "").replace(/\D/g, "").replace(/^0/, "");
+  if (digits.length === 10) digits = "91" + digits;
+  const whatsapp = /^91[6-9]\d{9}$/.test(digits) ? `https://wa.me/${digits}?text=${encodeURIComponent(body)}` : "";
   const gmail = "https://mail.google.com/mail/?" + new URLSearchParams({ view: "cm", fs: "1", to: lead.email ?? "", su: subject, body });
 
   return <article className="mb-6 space-y-2 rounded border bg-white p-4">
@@ -74,6 +77,7 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
     <div className="flex flex-wrap gap-2">
       {approved ? <>
         {d.kind === "email" && <a className={btn} href={gmail} target="_blank" rel="noreferrer">Open in Gmail</a>}
+        {whatsapp && <a className={btn} href={whatsapp} target="_blank" rel="noreferrer">Open in WhatsApp</a>}
         <button className={btn} onClick={() => navigator.clipboard.writeText(body).then(() => done("Message copied"), () => done("Could not copy. Select the text instead."))}>Copy message</button>
         <button className={btn} disabled={busy} onClick={sent}>Mark as sent</button>
         <button className={btn} disabled={busy} onClick={() => run("Back in review", () => setDraft({ status: "pending" }))}>Edit again</button>
@@ -84,7 +88,7 @@ function Card({ draft: d, done }: { draft: Draft; done: (m: string) => Promise<v
       <button className={btn} disabled={busy} onClick={() => run("Rejected", () => setDraft({ status: "rejected" }))}>Reject</button>
       <select aria-label="Focus for new draft" className={btn} value={focus} onChange={e => setFocus(e.target.value)}>
         <option value="">Same focus</option><option value="website improvement">Website</option><option value="branding">Branding</option><option value="business automation">Automation</option></select>
-      <button className={btn} disabled={busy} onClick={() => run("Queued for the next npm run draft", async () => {
+      <button className={btn} disabled={busy} onClick={() => run("Queued for the next run", async () => {
         await setDraft({ status: "rejected" }); await setLead({ status: "qualified", ...(focus && { service_interest: focus }) }); })}>Regenerate</button>
       <button className={btn + " text-red-700"} disabled={busy} onClick={() => {
         if (window.confirm(`Permanently delete ${lead.business_name}, with its research, drafts and history?`)) run("Deleted", async () => {

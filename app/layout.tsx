@@ -1,8 +1,8 @@
 import "./globals.css";
-import Link from "next/link";
+import Nav from "@/components/nav";
 export const metadata = { title: "ELORA Studio CRM" };
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>
-    <nav className="mx-auto flex max-w-5xl gap-4 px-6 pt-4 font-medium"><Link href="/">Dashboard</Link><Link href="/leads">Leads</Link><Link href="/approvals">Approval queue</Link><Link href="/summary">Summary</Link></nav>
-    {children}</body></html>;
+  // Runs before the page is drawn, so dark mode does not flash white.
+  const theme = `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: theme }} /></head><body className="md:flex"><Nav /><div className="min-w-0 flex-1">{children}</div></body></html>;
 }
